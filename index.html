@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#07080a" />
+  <title>BAC BO ANALYZER</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    // Configura o Tailwind CSS para o painel escuro compacto do Bac Bo Analyzer
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            voidblack: '#07080a',
+            surface1: '#111318',
+            surface2: '#171a21',
+            borderhair: 'rgba(148, 163, 184, 0.14)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Safe areas do iPhone e prevenção contra rolagem horizontal acidental */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background-color: #07080a;
+      color: #f3f4f6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      max-width: 100vw;
+      padding-top: var(--sat);
+      padding-bottom: calc(var(--sab) + 18px);
+      padding-left: var(--sal);
+      padding-right: var(--sar);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Cores visuais para Azul, Vermelho e Empate */
+    .chip-azul {
+      background: linear-gradient(145deg, #3b82f6, #2563eb);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 6px rgba(37, 99, 235, 0.35);
+    }
+
+    .chip-vermelho {
+      background: linear-gradient(145deg, #ef4444, #dc2626);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 6px rgba(220, 38, 38, 0.35);
+    }
+
+    .chip-empate {
+      background: linear-gradient(145deg, #f59e0b, #eab308);
+      color: #090b0e;
+      font-weight: 800;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px rgba(234, 179, 8, 0.32);
+    }
+
+    /* Botões grandes de seleção de cor para iPhone */
+    .color-select-btn {
+      min-height: 48px;
+      transition: transform 0.12s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .color-select-btn:active {
+      transform: scale(0.97);
+    }
+    .color-select-btn.active-azul {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.55), 0 8px 20px rgba(37, 99, 235, 0.35);
+      transform: translateY(-1px);
+    }
+    .color-select-btn.active-vermelho {
+      border-color: #fca5a5;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.55), 0 8px 20px rgba(220, 38, 38, 0.35);
+      transform: translateY(-1px);
+    }
+    .color-select-btn.active-empate {
+      border-color: #fde047;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.6), 0 8px 20px rgba(234, 179, 8, 0.35);
+      transform: translateY(-1px);
+    }
+
+    /* Botões numéricos de 2 a 12 */
+    .num-select-btn {
+      min-height: 44px;
+      transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .num-select-btn:active {
+      transform: scale(0.95);
+    }
+    .num-select-btn.active-num {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55), 0 4px 12px rgba(14, 165, 233, 0.22);
+    }
+
+    /*
+     * Grade contínua única com até 6 linhas verticais por coluna,
+     * preenchendo de cima para baixo em cada coluna e avançando da esquerda para a direita.
+     */
+    .continuous-column-grid {
+      display: grid;
+      grid-template-rows: repeat(6, 26px);
+      grid-auto-columns: minmax(26px, 1fr);
+      grid-auto-flow: column;
+      gap: 4px;
+      width: 100%;
+    }
+
+    @media (min-width: 390px) {
+      .continuous-column-grid {
+        grid-template-rows: repeat(6, 28px);
+        grid-auto-columns: minmax(28px, 1fr);
+        gap: 5px;
+      }
+    }
+
+    .board-tile {
+      width: 100%;
+      height: 100%;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
+    }
+
+    @media (min-width: 390px) {
+      .board-tile {
+        font-size: 11.5px;
+      }
+    }
+
+    .board-tile:active {
+      transform: scale(0.9);
+    }
+
+    /* Itens fora do padrão selecionado permanecem visíveis, sem destaque */
+    .board-tile.is-dimmed {
+      opacity: 0.34;
+    }
+
+    /* Destaques visuais por padrão */
+    .board-tile.hl-crescente {
+      opacity: 1;
+      border: 2px solid #93c5fd;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.55), 0 0 12px rgba(37, 99, 235, 0.9);
+      transform: scale(1.04);
+      z-index: 2;
+    }
+
+    .board-tile.hl-decrescente {
+      opacity: 1;
+      border: 2px solid #fca5a5;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.55), 0 0 12px rgba(220, 38, 38, 0.9);
+      transform: scale(1.04);
+      z-index: 2;
+    }
+
+    .board-tile.hl-gemeos {
+      opacity: 1;
+      border: 2px solid #fef08a;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.6), 0 0 12px rgba(234, 179, 8, 0.92);
+      transform: scale(1.04);
+      z-index: 2;
+    }
+
+    .board-tile.hl-diagonal {
+      opacity: 1;
+      border: 2px solid #67e8f9;
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.55), 0 0 13px rgba(6, 182, 212, 0.9);
+      transform: scale(1.05);
+      z-index: 3;
+    }
+  </style>
+</head>
+
+<body class="bg-voidblack text-gray-100 antialiased selection:bg-blue-500/30 selection:text-white">
+  <div id="app" class="mx-auto w-full max-w-md px-2.5 pt-2.5 pb-6 space-y-3">
+
+    <!-- CABEÇALHO -->
+    <header class="rounded-2xl bg-surface1 border border-borderhair px-3 py-2.5 flex items-center justify-between gap-2 shadow-lg">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <h1 class="text-base font-extrabold tracking-tight text-white truncate">
+            BAC BO <span class="text-[#eab308]">ANALYZER</span>
+          </h1>
+        </div>
+        <p class="text-[11px] text-gray-400 leading-tight mt-0.5">
+          Painel compacto • Histórico manual • Padrões da grade
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onclick="openClearModal()"
+        class="shrink-0 min-h-[40px] rounded-xl bg-rose-950/75 hover:bg-rose-900/85 active:scale-95 border border-rose-500/35 px-3 py-2 text-xs font-bold text-rose-200 transition"
+      >
+        Limpar
+      </button>
+    </header>
+
+    <!-- BANNER DE AVISO / FEEDBACK (SEM alert/confirm) -->
+    <div id="feedbackBanner" class="hidden rounded-xl border px-3 py-2 text-xs font-medium flex items-center justify-between gap-2">
+      <span id="feedbackMessage"></span>
+      <button type="button" onclick="hideFeedback()" class="text-xs font-bold opacity-75 hover:opacity-100 px-1.5 py-0.5">✕</button>
+    </div>
+
+    <!-- CONEXÃO AUTOMÁTICA CASINOSCORES -->
+    <section aria-label="Conexão automática CasinoScores" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">Histórico automático • CasinoScores</h2>
+        <span id="apiStatus" class="text-[10px] font-bold text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded-lg px-2 py-1">Desconectado</span>
+      </div>
+      <p class="text-[11px] text-gray-400 leading-relaxed">Consulta os resultados do Bac Bo automaticamente e adiciona número + cor ao histórico e às estatísticas. A consulta ocorre a cada 10 segundos enquanto estiver conectado. O histórico anterior não é importado nesta primeira versão.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="apiConnectBtn" type="button" onclick="connectCasinoScores()" class="min-h-[42px] rounded-xl bg-blue-700 hover:bg-blue-600 active:scale-95 text-xs font-extrabold text-white transition">Conectar API</button>
+        <button id="apiDisconnectBtn" type="button" onclick="disconnectCasinoScores()" disabled class="min-h-[42px] rounded-xl bg-surface2 border border-borderhair text-xs font-bold text-gray-400 disabled:opacity-40">Desconectar</button>
+      </div>
+      <div class="flex items-center justify-between text-[10px] text-gray-500 gap-2">
+        <span id="apiLastMessage">Aguardando conexão</span>
+        <span id="apiReceivedCount">0 recebidas</span>
+      </div>
+      <p class="text-[10px] text-gray-500">Fonte: <a class="text-blue-400 underline" href="https://api.casinoscores.com/svc-evolution-game-events/api/bacbo/latest" target="_blank" rel="noopener">CasinoScores • último resultado</a></p>
+    </section>
+
+    <!-- 1. REGISTRO MANUAL DE UMA RODADA -->
+    <section aria-label="Registro manual" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">Registro Manual</h2>
+        <span id="currentSelectionLabel" class="text-[11px] font-mono text-gray-400 bg-surface2 border border-borderhair px-2 py-0.5 rounded-lg truncate">
+          Escolha nº (2–12) e cor
+        </span>
+      </div>
+
+      <!-- Números 2 a 12 + excluir última rodada -->
+      <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Número de 2 a 12">
+        <button type="button" data-num="2" onclick="chooseNumber(2)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">2</button>
+        <button type="button" data-num="3" onclick="chooseNumber(3)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">3</button>
+        <button type="button" data-num="4" onclick="chooseNumber(4)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">4</button>
+        <button type="button" data-num="5" onclick="chooseNumber(5)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">5</button>
+        <button type="button" data-num="6" onclick="chooseNumber(6)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">6</button>
+        <button type="button" data-num="7" onclick="chooseNumber(7)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">7</button>
+        <button type="button" data-num="8" onclick="chooseNumber(8)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">8</button>
+        <button type="button" data-num="9" onclick="chooseNumber(9)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">9</button>
+        <button type="button" data-num="10" onclick="chooseNumber(10)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">10</button>
+        <button type="button" data-num="11" onclick="chooseNumber(11)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">11</button>
+        <button type="button" data-num="12" onclick="chooseNumber(12)" class="num-select-btn rounded-xl bg-surface2 border border-borderhair text-sm font-bold text-gray-100">12</button>
+        <button
+          type="button"
+          onclick="removeLastEntry()"
+          class="num-select-btn rounded-xl bg-gray-900 hover:bg-gray-800 border border-borderhair text-[11px] font-bold text-gray-300 flex items-center justify-center"
+          title="Excluir última rodada"
+        >
+          ↩ Últ.
+        </button>
+      </div>
+
+      <!-- Cores: Azul, Vermelho e Empate -->
+      <div class="grid grid-cols-3 gap-2" role="group" aria-label="Cor do resultado">
+        <button
+          type="button"
+          id="btnColorAzul"
+          onclick="chooseColor('AZUL')"
+          class="color-select-btn rounded-xl chip-azul border-2 border-blue-400/40 font-bold text-sm tracking-wide flex items-center justify-center gap-1.5"
+        >
+          <span class="h-2.5 w-2.5 rounded-full bg-white/90"></span>
+          <span>AZUL</span>
+        </button>
+
+        <button
+          type="button"
+          id="btnColorVermelho"
+          onclick="chooseColor('VERMELHO')"
+          class="color-select-btn rounded-xl chip-vermelho border-2 border-red-400/40 font-bold text-sm tracking-wide flex items-center justify-center gap-1.5"
+        >
+          <span class="h-2.5 w-2.5 rounded-full bg-white/90"></span>
+          <span>VERMELHO</span>
+        </button>
+
+        <button
+          type="button"
+          id="btnColorEmpate"
+          onclick="chooseColor('EMPATE')"
+          class="color-select-btn rounded-xl chip-empate border-2 border-yellow-200/50 font-extrabold text-sm tracking-wide flex items-center justify-center gap-1.5"
+        >
+          <span class="h-2.5 w-2.5 rounded-full bg-black/75"></span>
+          <span>EMPATE</span>
+        </button>
+      </div>
+
+      <!-- Botão ADICIONAR -->
+      <button
+        type="button"
+        id="btnAddEntry"
+        onclick="addManualEntry()"
+        class="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] text-gray-950 font-extrabold text-sm tracking-wider uppercase shadow-[0_6px_20px_rgba(16,185,129,0.28)] transition flex items-center justify-center gap-2"
+      >
+        <span>+ ADICIONAR</span>
+      </button>
+    </section>
+
+    <!-- 2. FILTROS DE PADRÕES + HISTÓRICO DA MESA (GRADE CONTÍNUA CIMA->BAIXO, ESQ->DIR) -->
+    <section aria-label="Histórico da mesa e filtros de padrões" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">Histórico da Mesa</h2>
+          <p class="text-[10px] text-gray-400">Máx. 6 linhas por coluna (cima p/ baixo) • Avança p/ a direita • Toque p/ excluir</p>
+        </div>
+        <span id="historyCountPill" class="text-[11px] font-mono font-semibold text-gray-200 bg-surface2 border border-borderhair px-2 py-0.5 rounded-lg tabular-nums shrink-0">
+          0 reg
+        </span>
+      </div>
+
+      <!-- Cinco opções de filtro: TODOS | CRESCENTE | DECRESCENTE | GÊMEOS | DIAGONAL -->
+      <div class="grid grid-cols-5 gap-1" role="group" aria-label="Filtros de padrões">
+        <button
+          type="button"
+          data-filter="TODOS"
+          onclick="selectFilter('TODOS')"
+          class="filter-tab-btn min-h-[40px] rounded-xl py-2 px-0.5 text-[9.5px] font-bold border transition text-center leading-tight"
+        >
+          TODOS
+        </button>
+        <button
+          type="button"
+          data-filter="CRESCENTE"
+          onclick="selectFilter('CRESCENTE')"
+          class="filter-tab-btn min-h-[40px] rounded-xl py-2 px-0.5 text-[9.5px] font-bold border transition text-center leading-tight"
+        >
+          CRESCENTE
+        </button>
+        <button
+          type="button"
+          data-filter="DECRESCENTE"
+          onclick="selectFilter('DECRESCENTE')"
+          class="filter-tab-btn min-h-[40px] rounded-xl py-2 px-0.5 text-[9.5px] font-bold border transition text-center leading-tight"
+        >
+          DECRESCENTE
+        </button>
+        <button
+          type="button"
+          data-filter="GÊMEOS"
+          onclick="selectFilter('GÊMEOS')"
+          class="filter-tab-btn min-h-[40px] rounded-xl py-2 px-0.5 text-[9.5px] font-bold border transition text-center leading-tight"
+        >
+          GÊMEOS
+        </button>
+        <button
+          type="button"
+          data-filter="DIAGONAL"
+          onclick="selectFilter('DIAGONAL')"
+          class="filter-tab-btn min-h-[40px] rounded-xl py-2 px-0.5 text-[9.5px] font-bold border transition text-center leading-tight"
+        >
+          DIAGONAL
+        </button>
+      </div>
+
+      <!-- Status descritivo do filtro selecionado -->
+      <div id="filterStatusStrip" class="rounded-xl bg-surface2/90 border border-borderhair px-2.5 py-1.5 text-[11px] text-gray-300 flex items-center justify-between gap-2">
+        <span id="filterStatusCopy">Histórico completo sem destaques especiais.</span>
+        <span id="filterMatchCount" class="hidden shrink-0 font-mono text-[10px] px-1.5 py-0.5 rounded bg-gray-900 text-gray-200 border border-borderhair"></span>
+      </div>
+
+      <!-- Grade contínua única sem blocos isolados nem rótulos -->
+      <div id="historyBoardBox" class="rounded-xl bg-voidblack border border-borderhair p-2 min-h-[188px] w-full overflow-x-auto">
+        <!-- Grade renderizada via JavaScript -->
+      </div>
+
+      <!-- Barra de exclusão para item individual selecionado na grade -->
+      <div id="selectedTileBar" class="hidden rounded-xl bg-surface2 border border-amber-400/35 px-3 py-2 flex items-center justify-between gap-2">
+        <div class="text-xs text-gray-100 flex items-center gap-2 min-w-0">
+          <span id="selectedTileChip" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-extrabold"></span>
+          <span id="selectedTileText" class="truncate font-medium"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            id="btnDeleteTile"
+            class="min-h-[36px] rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 px-2.5 py-1.5 text-[11px] font-bold text-white transition"
+          >
+            Excluir
+          </button>
+          <button
+            type="button"
+            onclick="clearSelectedTile()"
+            class="min-h-[36px] rounded-lg bg-gray-800 hover:bg-gray-700 px-2 py-1.5 text-[11px] font-semibold text-gray-300 transition"
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. IMPORTAÇÃO MANUAL DE HISTÓRICO (IMEDIATAMENTE ACIMA DE ESTATÍSTICAS AUTOMÁTICAS) -->
+    <section aria-label="Importar histórico manualmente" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">Importar Histórico</h2>
+          <p class="text-[10px] text-gray-400">Cole por vírgula, espaço ou linha • Anexa na ordem sem apagar anteriores</p>
+        </div>
+        <span class="text-[10px] font-mono text-gray-400 bg-surface2 border border-borderhair px-2 py-0.5 rounded-lg shrink-0">
+          2–12 • A/V/E
+        </span>
+      </div>
+
+      <textarea
+        id="importTextarea"
+        rows="3"
+        placeholder="Ex.: 8 Azul, 9 Vermelho, 7 Empate&#10;Ou: 8A 9V 7E / 10B 6R 7T&#10;Ou só números (2–6 Verm., 7 Emp., 8–12 Azul): 8, 9, 7, 10"
+        class="w-full rounded-xl bg-voidblack border border-borderhair focus:border-sky-400 focus:outline-none p-2.5 text-xs text-gray-100 placeholder:text-gray-500 font-mono leading-relaxed resize-y"
+      ></textarea>
+
+      <button
+        type="button"
+        id="btnImportHistory"
+        onclick="handleImportHistory()"
+        class="w-full min-h-[46px] rounded-xl bg-surface2 hover:bg-gray-800 active:scale-[0.99] border border-borderhair text-gray-100 font-extrabold text-xs tracking-wider uppercase transition flex items-center justify-center gap-2"
+      >
+        <span>IMPORTAR HISTÓRICO</span>
+      </button>
+    </section>
+
+    <!-- 4. ESTATÍSTICAS AUTOMÁTICAS -->
+    <section aria-label="ESTATÍSTICAS AUTOMÁTICAS" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">ESTATÍSTICAS AUTOMÁTICAS</h2>
+        <span class="text-[10px] text-gray-400">Tempo real</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="rounded-xl bg-surface2 border border-borderhair p-2.5 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Total de Registros</p>
+            <p id="statTotalCount" class="text-xl font-extrabold text-white tabular-nums mt-0.5">0</p>
+          </div>
+          <span class="text-[11px] font-mono text-gray-300 bg-voidblack px-2 py-1 rounded-lg border border-borderhair">100%</span>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-[#2563eb]/40 p-2.5 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-blue-400 font-bold">Azul</p>
+            <p id="statAzulCount" class="text-xl font-extrabold text-blue-300 tabular-nums mt-0.5">0</p>
+          </div>
+          <span id="statAzulPct" class="text-[11px] font-mono font-bold text-blue-200 bg-blue-950/80 px-2 py-1 rounded-lg border border-[#2563eb]/45 tabular-nums">0,00%</span>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-[#dc2626]/40 p-2.5 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-red-400 font-bold">Vermelho</p>
+            <p id="statVermelhoCount" class="text-xl font-extrabold text-red-300 tabular-nums mt-0.5">0</p>
+          </div>
+          <span id="statVermelhoPct" class="text-[11px] font-mono font-bold text-red-200 bg-red-950/80 px-2 py-1 rounded-lg border border-[#dc2626]/45 tabular-nums">0,00%</span>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-[#eab308]/40 p-2.5 flex items-center justify-between">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-[#eab308] font-bold">Empate</p>
+            <p id="statEmpateCount" class="text-xl font-extrabold text-amber-300 tabular-nums mt-0.5">0</p>
+          </div>
+          <span id="statEmpatePct" class="text-[11px] font-mono font-bold text-amber-200 bg-amber-950/80 px-2 py-1 rounded-lg border border-[#eab308]/45 tabular-nums">0,00%</span>
+        </div>
+      </div>
+
+      <!-- Barra proporcional das cores -->
+      <div class="w-full h-2.5 rounded-full bg-voidblack overflow-hidden flex border border-borderhair">
+        <div id="propBarAzul" class="bg-[#2563eb] h-full transition-all duration-300" style="width: 0%"></div>
+        <div id="propBarVermelho" class="bg-[#dc2626] h-full transition-all duration-300" style="width: 0%"></div>
+        <div id="propBarEmpate" class="bg-[#eab308] h-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- 5. RANKING AUTOMÁTICO -->
+    <section aria-label="Ranking automático" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">Ranking Automático</h2>
+        <span class="text-[10px] text-gray-400">Histórico registrado</span>
+      </div>
+
+      <div class="space-y-2">
+        <div class="rounded-xl bg-surface2 border border-borderhair p-2.5">
+          <div class="text-[11px] font-bold text-gray-100 mb-1.5">Números mais frequentes</div>
+          <div id="rankTopNumbers" class="text-xs text-gray-400">Sem dados suficientes ainda.</div>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-borderhair p-2.5">
+          <div class="text-[11px] font-bold text-gray-100 mb-1.5">Cores mais frequentes</div>
+          <div id="rankTopColors" class="text-xs text-gray-400">Sem dados suficientes ainda.</div>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-borderhair p-2.5">
+          <div class="text-[11px] font-bold text-blue-300 mb-1.5">Sequências crescentes mais frequentes (+1)</div>
+          <div id="rankTopCrescente" class="text-xs text-gray-400">Sem dados suficientes ainda.</div>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-borderhair p-2.5">
+          <div class="text-[11px] font-bold text-red-300 mb-1.5">Sequências decrescentes mais frequentes (-1)</div>
+          <div id="rankTopDecrescente" class="text-xs text-gray-400">Sem dados suficientes ainda.</div>
+        </div>
+
+        <div class="rounded-xl bg-surface2 border border-borderhair p-2.5">
+          <div class="text-[11px] font-bold text-[#eab308] mb-1.5">Gêmeos mais frequentes</div>
+          <div id="rankTopGemeos" class="text-xs text-gray-400">Sem dados suficientes ainda.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. FREQUÊNCIA DOS NÚMEROS (2–12) + COR NA RODADA SEGUINTE POR NÚMERO E COR -->
+    <section aria-label="Frequência dos números de 2 a 12 e cor na rodada seguinte" class="rounded-2xl bg-surface1 border border-borderhair p-3 space-y-3 shadow-lg">
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">Frequência dos Números (2–12)</h2>
+        <p class="text-[10px] text-gray-400">Quantidade e % de cada cor por número e cor que sai imediatamente na rodada seguinte</p>
+      </div>
+
+      <!-- Tabela existente de frequência de cada número (2 a 12) -->
+      <div class="rounded-xl border border-borderhair bg-voidblack/85 overflow-hidden">
+        <table class="w-full text-left border-collapse tabular-nums">
+          <thead>
+            <tr class="border-b border-borderhair bg-surface2 text-[10px] uppercase tracking-wider text-gray-400">
+              <th class="py-2 px-2 font-bold">Nº</th>
+              <th class="py-2 px-1.5 font-bold text-blue-400">Azul</th>
+              <th class="py-2 px-1.5 font-bold text-red-400">Verm.</th>
+              <th class="py-2 px-1.5 font-bold text-[#eab308]">Emp.</th>
+              <th class="py-2 px-2 font-bold text-gray-200">Mais Freq.</th>
+            </tr>
+          </thead>
+          <tbody id="freqTableBody" class="divide-y divide-borderhair text-[11px]">
+            <!-- Linhas 2 a 12 renderizadas via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Análise de qual cor sai imediatamente na rodada seguinte (separada por Número + Cor de origem) -->
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-gray-200">
+              Cor na Rodada Seguinte por Nº e Cor
+            </h3>
+            <p class="text-[10px] text-gray-400">
+              Analisa a rodada seguinte (<span class="font-mono text-gray-300">i + 1</span>) separando Azul, Vermelho e Empate de cada número
+            </p>
+          </div>
+        </div>
+
+        <div id="nextColorByNumColorContainer" class="space-y-2">
+          <!-- Blocos de 2 a 12 renderizados via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. REGRAS DE FUNCIONAMENTO -->
+    <footer class="rounded-2xl bg-surface1/80 border border-borderhair p-3 space-y-1.5 text-[11px] text-gray-400 leading-relaxed">
+      <div class="font-bold text-gray-200 uppercase tracking-wider text-[10px]">Regras de Funcionamento</div>
+      <p>
+        Utiliza exclusivamente os registros inseridos ou importados manualmente e salvos em <span class="font-mono text-gray-300">localStorage</span>. Não gera sinais de apostas, previsões como certeza nem dados simulados.
+      </p>
+      <p class="text-[10px] text-gray-500">
+        Crescente (+1), Decrescente (-1) e Gêmeos avaliam rodadas consecutivas; Diagonal avalia pares vizinhos na grade de 6 linhas por coluna na direção ↗ (esquerda inferior para direita superior) com mesmo número e mesma cor (Azul ou Vermelho, excluindo Empate).
+      </p>
+    </footer>
+  </div>
+
+  <!-- MODAL DE CONFIRMAÇÃO PARA LIMPAR HISTÓRICO -->
+  <div id="clearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-surface1 border border-borderhair p-4 space-y-3 shadow-2xl">
+      <h3 class="text-sm font-extrabold text-white">Limpar todo o histórico?</h3>
+      <p class="text-xs text-gray-300 leading-relaxed">
+        Todos os registros salvos no navegador serão apagados e as estatísticas, frequências e rankings voltarão ao zero.
+      </p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button
+          type="button"
+          onclick="closeClearModal()"
+          class="min-h-[44px] rounded-xl bg-surface2 hover:bg-gray-800 border border-borderhair text-xs font-bold text-gray-200 transition"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onclick="confirmClearHistory()"
+          class="min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-xs font-extrabold text-white transition"
+        >
+          Confirmar limpeza
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * BAC BO ANALYZER — LÓGICA PRINCIPAL EM ARQUIVO ÚNICO
+     * =========================================================================
+     */
+
+    const STORAGE_KEY = 'bac_bo_analyzer_records_v1';
+    const ALLOWED_NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const ALLOWED_COLORS = ['AZUL', 'VERMELHO', 'EMPATE'];
+    const ALLOWED_FILTERS = ['TODOS', 'CRESCENTE', 'DECRESCENTE', 'GÊMEOS', 'DIAGONAL'];
+    const MAX_ROWS_PER_COLUMN = 6;
+
+    const appState = {
+      records: [],
+      pickedNumber: null,
+      pickedColor: null,
+      activeFilter: 'TODOS',
+      selectedRecordId: null,
+    };
+
+    let bannerTimer = null;
+    let casinoScoresTimer = null;
+    let casinoScoresConnected = false;
+    let casinoScoresReceivedCount = 0;
+    let casinoScoresBusy = false;
+    const casinoScoresSeen = new Set();
+    const CASINOSCORES_LATEST_URL = 'https://api.casinoscores.com/svc-evolution-game-events/api/bacbo/latest';
+
+
+    // -------------------------------------------------------------------------
+    // ARMAZENAMENTO LOCAL (LOCALSTORAGE)
+    // -------------------------------------------------------------------------
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          appState.records = [];
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          appState.records = [];
+          return;
+        }
+
+        appState.records = parsed
+          .filter((item) => {
+            const num = Number(item && item.number);
+            const color = item && typeof item.color === 'string' ? item.color.toUpperCase() : '';
+            return Number.isInteger(num) && ALLOWED_NUMBERS.includes(num) && ALLOWED_COLORS.includes(color);
+          })
+          .map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : `rec_${Date.now()}_${idx}`,
+            number: Number(item.number),
+            color: item.color.toUpperCase(),
+            createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now() + idx,
+            ...(typeof item.apiKey === 'string' ? { apiKey: item.apiKey } : {}),
+            ...(typeof item.source === 'string' ? { source: item.source } : {}),
+          }));
+      } catch (err) {
+        console.error('Erro ao ler localStorage:', err);
+        appState.records = [];
+        showFeedback('Não foi possível carregar o histórico salvo.', 'warn');
+      }
+    }
+
+    function saveRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState.records));
+      } catch (err) {
+        console.error('Erro ao salvar no localStorage:', err);
+        showFeedback('Não foi possível salvar os dados no navegador.', 'error');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // MENSAGENS NA TELA
+    // -------------------------------------------------------------------------
+    function showFeedback(message, variant = 'info') {
+      const banner = document.getElementById('feedbackBanner');
+      const msgEl = document.getElementById('feedbackMessage');
+      if (!banner || !msgEl) return;
+
+      banner.classList.remove(
+        'hidden',
+        'bg-emerald-950/90', 'border-emerald-500/40', 'text-emerald-200',
+        'bg-amber-950/90', 'border-amber-500/40', 'text-amber-200',
+        'bg-rose-950/90', 'border-rose-500/40', 'text-rose-200',
+        'bg-surface2', 'border-borderhair', 'text-gray-100'
+      );
+
+      if (variant === 'success') {
+        banner.classList.add('bg-emerald-950/90', 'border-emerald-500/40', 'text-emerald-200');
+      } else if (variant === 'warn') {
+        banner.classList.add('bg-amber-950/90', 'border-amber-500/40', 'text-amber-200');
+      } else if (variant === 'error') {
+        banner.classList.add('bg-rose-950/90', 'border-rose-500/40', 'text-rose-200');
+      } else {
+        banner.classList.add('bg-surface2', 'border-borderhair', 'text-gray-100');
+      }
+
+      msgEl.textContent = message;
+      banner.classList.remove('hidden');
+
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => {
+        hideFeedback();
+      }, 2800);
+    }
+
+    function hideFeedback() {
+      const banner = document.getElementById('feedbackBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // CASINOSCORES — CONSULTA AUTOMÁTICA DO ÚLTIMO RESULTADO
+    // -------------------------------------------------------------------------
+    function setCasinoScoresStatus(label, color = 'amber') {
+      const el = document.getElementById('apiStatus');
+      if (!el) return;
+      el.textContent = label;
+      el.className = `text-[10px] font-bold rounded-lg px-2 py-1 border ${
+        color === 'green' ? 'text-emerald-300 bg-emerald-950/50 border-emerald-500/30' :
+        color === 'red' ? 'text-rose-300 bg-rose-950/50 border-rose-500/30' :
+        'text-amber-300 bg-amber-950/50 border-amber-500/30'
+      }`;
+      const connectBtn = document.getElementById('apiConnectBtn');
+      const disconnectBtn = document.getElementById('apiDisconnectBtn');
+      if (connectBtn) connectBtn.disabled = casinoScoresConnected;
+      if (disconnectBtn) disconnectBtn.disabled = !casinoScoresConnected;
+    }
+
+    function parseCasinoScoresResult(payload) {
+      const data = payload && payload.data ? payload.data : payload;
+      const result = data && data.result;
+      if (!data || !result || data.status !== 'Resolved') return null;
+
+      const outcome = String(result.outcome || '').toLowerCase();
+      let number = null;
+      let color = null;
+      if (outcome === 'playerwon') {
+        number = Number(result.playerDice && result.playerDice.score);
+        color = 'AZUL';
+      } else if (outcome === 'bankerwon') {
+        number = Number(result.bankerDice && result.bankerDice.score);
+        color = 'VERMELHO';
+      } else if (outcome === 'tie') {
+        number = Number((result.playerDice && result.playerDice.score) ?? (result.bankerDice && result.bankerDice.score));
+        color = 'EMPATE';
+      } else {
+        return null;
+      }
+
+      if (!Number.isInteger(number) || !ALLOWED_NUMBERS.includes(number)) return null;
+      const uniqueKey = String(data.id || payload.id || `${data.startedAt || ''}|${outcome}|${number}`);
+      return { number, color, uniqueKey, startedAt: data.startedAt || null };
+    }
+
+    async function checkCasinoScoresLatest() {
+      if (!casinoScoresConnected || casinoScoresBusy) return;
+      casinoScoresBusy = true;
+      try {
+        const response = await fetch(CASINOSCORES_LATEST_URL, {
+          method: 'GET',
+          cache: 'no-store',
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        const parsed = parseCasinoScoresResult(payload);
+        if (!parsed) {
+          document.getElementById('apiLastMessage').textContent = 'Aguardando resultado finalizado';
+          return;
+        }
+
+        if (casinoScoresSeen.has(parsed.uniqueKey) || appState.records.some(x => x.apiKey === `CASINOSCORES|${parsed.uniqueKey}`)) {
+          document.getElementById('apiLastMessage').textContent = `Conectado • última rodada já registrada (${parsed.number} ${parsed.color})`;
+          return;
+        }
+        casinoScoresSeen.add(parsed.uniqueKey);
+        appState.records.push({
+          id: `casino_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          number: parsed.number,
+          color: parsed.color,
+          createdAt: parsed.startedAt ? Date.parse(parsed.startedAt) || Date.now() : Date.now(),
+          apiKey: `CASINOSCORES|${parsed.uniqueKey}`,
+          source: 'CasinoScores'
+        });
+        saveRecords();
+        renderAllSections();
+        casinoScoresReceivedCount += 1;
+        document.getElementById('apiReceivedCount').textContent = `${casinoScoresReceivedCount} recebidas`;
+        document.getElementById('apiLastMessage').textContent = `Nova: ${parsed.number} • ${parsed.color}`;
+      } catch (err) {
+        console.error('Erro CasinoScores:', err);
+        const message = String(err && err.message || err);
+        document.getElementById('apiLastMessage').textContent = message.includes('Failed to fetch') || message.includes('NetworkError')
+          ? 'Falha de rede/CORS no navegador'
+          : `Falha na consulta: ${message.slice(0, 55)}`;
+        setCasinoScoresStatus('Erro de conexão', 'red');
+      } finally {
+        casinoScoresBusy = false;
+      }
+    }
+
+    function connectCasinoScores() {
+      if (casinoScoresConnected) return;
+      if (!('fetch' in window)) {
+        showFeedback('Este navegador não oferece suporte à consulta da API.', 'error');
+        return;
+      }
+      casinoScoresConnected = true;
+      setCasinoScoresStatus('Conectando…', 'amber');
+      document.getElementById('apiLastMessage').textContent = 'Testando conexão com CasinoScores…';
+      checkCasinoScoresLatest().then(() => {
+        if (casinoScoresConnected && document.getElementById('apiStatus').textContent !== 'Erro de conexão') {
+          setCasinoScoresStatus('Conectado', 'green');
+          showFeedback('Consulta automática CasinoScores iniciada.', 'success');
+        }
+      });
+      casinoScoresTimer = setInterval(checkCasinoScoresLatest, 10000);
+    }
+
+    function disconnectCasinoScores() {
+      casinoScoresConnected = false;
+      if (casinoScoresTimer) clearInterval(casinoScoresTimer);
+      casinoScoresTimer = null;
+      setCasinoScoresStatus('Desconectado', 'amber');
+      document.getElementById('apiLastMessage').textContent = 'Consulta automática pausada';
+    }
+
+    // -------------------------------------------------------------------------
+    // HISTÓRICO MANUAL
+    // -------------------------------------------------------------------------
+    function chooseNumber(num) {
+      if (!ALLOWED_NUMBERS.includes(num)) return;
+      appState.pickedNumber = appState.pickedNumber === num ? null : num;
+      updatePickerUI();
+    }
+
+    function chooseColor(color) {
+      if (!ALLOWED_COLORS.includes(color)) return;
+      appState.pickedColor = appState.pickedColor === color ? null : color;
+      updatePickerUI();
+    }
+
+    function updatePickerUI() {
+      document.querySelectorAll('.num-select-btn[data-num]').forEach((btn) => {
+        const n = Number(btn.getAttribute('data-num'));
+        btn.classList.toggle('active-num', n === appState.pickedNumber);
+      });
+
+      document.getElementById('btnColorAzul').classList.toggle('active-azul', appState.pickedColor === 'AZUL');
+      document.getElementById('btnColorVermelho').classList.toggle('active-vermelho', appState.pickedColor === 'VERMELHO');
+      document.getElementById('btnColorEmpate').classList.toggle('active-empate', appState.pickedColor === 'EMPATE');
+
+      const labelEl = document.getElementById('currentSelectionLabel');
+      if (appState.pickedNumber !== null && appState.pickedColor !== null) {
+        labelEl.textContent = `${appState.pickedNumber} — ${formatColorName(appState.pickedColor)}`;
+        labelEl.className = 'text-[11px] font-mono font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/35 px-2 py-0.5 rounded-lg truncate';
+      } else if (appState.pickedNumber !== null) {
+        labelEl.textContent = `Nº ${appState.pickedNumber} • Escolha a cor`;
+        labelEl.className = 'text-[11px] font-mono text-gray-200 bg-surface2 border border-borderhair px-2 py-0.5 rounded-lg truncate';
+      } else if (appState.pickedColor !== null) {
+        labelEl.textContent = `${formatColorName(appState.pickedColor)} • Escolha nº (2–12)`;
+        labelEl.className = 'text-[11px] font-mono text-gray-200 bg-surface2 border border-borderhair px-2 py-0.5 rounded-lg truncate';
+      } else {
+        labelEl.textContent = 'Escolha nº (2–12) e cor';
+        labelEl.className = 'text-[11px] font-mono text-gray-400 bg-surface2 border border-borderhair px-2 py-0.5 rounded-lg truncate';
+      }
+    }
+
+    function addManualEntry() {
+      if (appState.pickedNumber === null && appState.pickedColor === null) {
+        showFeedback('Selecione um número de 2 a 12 e uma cor.', 'warn');
+        return;
+      }
+      if (appState.pickedNumber === null) {
+        showFeedback('Selecione um número de 2 a 12.', 'warn');
+        return;
+      }
+      if (appState.pickedColor === null) {
+        showFeedback('Selecione Azul, Vermelho ou Empate.', 'warn');
+        return;
+      }
+
+      const newRecord = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        number: appState.pickedNumber,
+        color: appState.pickedColor,
+        createdAt: Date.now(),
+      };
+
+      appState.records.push(newRecord);
+      saveRecords();
+
+      appState.pickedNumber = null;
+      appState.pickedColor = null;
+      updatePickerUI();
+
+      renderAllSections();
+      showFeedback(`Adicionado: ${newRecord.number} — ${formatColorName(newRecord.color)}`, 'success');
+    }
+
+    function deleteRecordById(recordId) {
+      const idx = appState.records.findIndex((r) => r.id === recordId);
+      if (idx === -1) return;
+
+      const removed = appState.records[idx];
+      appState.records.splice(idx, 1);
+
+      if (appState.selectedRecordId === recordId) {
+        appState.selectedRecordId = null;
+      }
+
+      saveRecords();
+      renderAllSections();
+      showFeedback(`Removido: ${removed.number} — ${formatColorName(removed.color)}`, 'info');
+    }
+
+    function removeLastEntry() {
+      if (appState.records.length === 0) {
+        showFeedback('Não há rodadas no histórico.', 'warn');
+        return;
+      }
+      const last = appState.records[appState.records.length - 1];
+      deleteRecordById(last.id);
+    }
+
+    function openClearModal() {
+      if (appState.records.length === 0) {
+        showFeedback('O histórico já está vazio.', 'warn');
+        return;
+      }
+      const modal = document.getElementById('clearModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeClearModal() {
+      const modal = document.getElementById('clearModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmClearHistory() {
+      appState.records = [];
+      appState.selectedRecordId = null;
+      saveRecords();
+      closeClearModal();
+      renderAllSections();
+      showFeedback('Histórico limpo com sucesso.', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // IMPORTAÇÃO MANUAL DE HISTÓRICO EM LOTE
+    // -------------------------------------------------------------------------
+    function parseColorToken(token) {
+      if (!token) return null;
+      const normalized = token
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/[^A-Z]/g, '');
+
+      if (!normalized) return null;
+      if (normalized === 'A' || normalized === 'AZ' || normalized === 'AZUL' || normalized === 'BLUE' || normalized === 'B') {
+        return 'AZUL';
+      }
+      if (normalized === 'V' || normalized === 'VM' || normalized === 'VERM' || normalized === 'VERMELHO' || normalized === 'RED' || normalized === 'R') {
+        return 'VERMELHO';
+      }
+      if (normalized === 'E' || normalized === 'EMP' || normalized === 'EMPATE' || normalized === 'TIE' || normalized === 'T') {
+        return 'EMPATE';
+      }
+      return null;
+    }
+
+    function defaultColorForNumber(num) {
+      if (num === 7) return 'EMPATE';
+      if (num >= 2 && num <= 6) return 'VERMELHO';
+      if (num >= 8 && num <= 12) return 'AZUL';
+      return null;
+    }
+
+    function parseBatchText(rawText) {
+      const parsed = [];
+      let skipped = 0;
+
+      const chunks = String(rawText || '')
+        .split(/[\r\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      for (const chunk of chunks) {
+        const singlePair = chunk.match(/^\s*(\d{1,2})\s*[-–—:/|]?\s*([A-Za-zÀ-ÿ]+)\s*$/);
+        if (singlePair) {
+          const num = Number(singlePair[1]);
+          const color = parseColorToken(singlePair[2]);
+          if (Number.isInteger(num) && ALLOWED_NUMBERS.includes(num) && color && ALLOWED_COLORS.includes(color)) {
+            parsed.push({ number: num, color });
+          } else {
+            skipped++;
+          }
+          continue;
+        }
+
+        const tokens = chunk.split(/\s+/).filter(Boolean);
+        let i = 0;
+        while (i < tokens.length) {
+          const tok = tokens[i];
+
+          const joined = tok.match(/^(\d{1,2})[-–—:/|]?([A-Za-zÀ-ÿ]+)$/);
+          if (joined) {
+            const num = Number(joined[1]);
+            const color = parseColorToken(joined[2]);
+            if (Number.isInteger(num) && ALLOWED_NUMBERS.includes(num) && color) {
+              parsed.push({ number: num, color });
+            } else {
+              skipped++;
+            }
+            i++;
+            continue;
+          }
+
+          if (/^\d{1,2}$/.test(tok)) {
+            const num = Number(tok);
+            if (!Number.isInteger(num) || !ALLOWED_NUMBERS.includes(num)) {
+              skipped++;
+              i++;
+              continue;
+            }
+
+            const nextTok = tokens[i + 1];
+            const explicitColor = nextTok ? parseColorToken(nextTok) : null;
+
+            if (explicitColor) {
+              parsed.push({ number: num, color: explicitColor });
+              i += 2;
+            } else {
+              const fallbackColor = defaultColorForNumber(num);
+              if (fallbackColor) {
+                parsed.push({ number: num, color: fallbackColor });
+              } else {
+                skipped++;
+              }
+              i++;
+            }
+            continue;
+          }
+
+          skipped++;
+          i++;
+        }
+      }
+
+      return { parsed, skipped };
+    }
+
+    function handleImportHistory() {
+      const textarea = document.getElementById('importTextarea');
+      if (!textarea) return;
+
+      const text = textarea.value;
+      if (!text || !text.trim()) {
+        showFeedback('Cole ao menos um resultado antes de importar.', 'warn');
+        return;
+      }
+
+      const { parsed, skipped } = parseBatchText(text);
+      if (parsed.length === 0) {
+        showFeedback('Nenhum resultado válido encontrado. Use números de 2 a 12.', 'error');
+        return;
+      }
+
+      const baseTime = Date.now();
+      const importedItems = parsed.map((item, idx) => ({
+        id: `rec_${baseTime}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+        number: item.number,
+        color: item.color,
+        createdAt: baseTime + idx,
+      }));
+
+      appState.records.push(...importedItems);
+      saveRecords();
+      textarea.value = '';
+      renderAllSections();
+
+      if (skipped > 0) {
+        showFeedback(`${importedItems.length} importado(s); ${skipped} trecho(s) inválido(s) ignorado(s).`, 'warn');
+      } else {
+        showFeedback(`${importedItems.length} rodada(s) importada(s) na ordem informada.`, 'success');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SELEÇÃO DE ITEM PARA EXCLUSÃO INDIVIDUAL
+    // -------------------------------------------------------------------------
+    function toggleTileSelection(recordId) {
+      appState.selectedRecordId = appState.selectedRecordId === recordId ? null : recordId;
+      renderSelectedTileBar();
+    }
+
+    function clearSelectedTile() {
+      appState.selectedRecordId = null;
+      renderSelectedTileBar();
+    }
+
+    function renderSelectedTileBar() {
+      const bar = document.getElementById('selectedTileBar');
+      const chip = document.getElementById('selectedTileChip');
+      const textEl = document.getElementById('selectedTileText');
+      const delBtn = document.getElementById('btnDeleteTile');
+
+      if (!appState.selectedRecordId) {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      const idx = appState.records.findIndex((r) => r.id === appState.selectedRecordId);
+      if (idx === -1) {
+        appState.selectedRecordId = null;
+        bar.classList.add('hidden');
+        return;
+      }
+
+      const rec = appState.records[idx];
+      const colIdx = Math.floor(idx / MAX_ROWS_PER_COLUMN) + 1;
+      const rowIdx = (idx % MAX_ROWS_PER_COLUMN) + 1;
+
+      chip.className = `inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-extrabold ${getColorChipClass(rec.color)}`;
+      chip.textContent = rec.number;
+      textEl.textContent = `Rodada #${idx + 1} (C${colIdx}·L${rowIdx}): ${rec.number} — ${formatColorName(rec.color)}`;
+      delBtn.onclick = () => deleteRecordById(rec.id);
+      bar.classList.remove('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // MAPEAMENTO POSICIONAL DA GRADE (COLUNA C, LINHA R -> ÍNDICE NO HISTÓRICO)
+    // -------------------------------------------------------------------------
+    function buildGridCoordinateIndex(records, maxRows = MAX_ROWS_PER_COLUMN) {
+      const coordToRecordIndex = new Map();
+      const totalCols = Math.ceil(records.length / maxRows);
+
+      records.forEach((rec, idx) => {
+        const col = Math.floor(idx / maxRows); // 0-based (esquerda -> direita)
+        const row = idx % maxRows;             // 0-based (topo -> baixo, 0..5)
+        coordToRecordIndex.set(`${col}:${row}`, idx);
+      });
+
+      return { coordToRecordIndex, totalCols, maxRows };
+    }
+
+    // -------------------------------------------------------------------------
+    // ANÁLISE DE PADRÕES EM RODADAS CONSECUTIVAS (CRESCENTE, DECRESCENTE, GÊMEOS)
+    // -------------------------------------------------------------------------
+    function findConsecutivePatterns(records, patternMode) {
+      const activeIndices = new Set();
+      const tallyMap = new Map();
+
+      if (!Array.isArray(records) || records.length < 2) {
+        return { activeIndices, rankedSequences: [] };
+      }
+
+      const isValidStep = (prevNum, nextNum) => {
+        if (patternMode === 'CRESCENTE') return nextNum === prevNum + 1;
+        if (patternMode === 'DECRESCENTE') return nextNum === prevNum - 1;
+        if (patternMode === 'GÊMEOS') return nextNum === prevNum;
+        return false;
+      };
+
+      let i = 0;
+      while (i < records.length - 1) {
+        if (isValidStep(records[i].number, records[i + 1].number)) {
+          const start = i;
+          let end = i + 1;
+
+          while (end + 1 < records.length && isValidStep(records[end].number, records[end + 1].number)) {
+            end++;
+          }
+
+          const seqNums = [];
+          for (let k = start; k <= end; k++) {
+            activeIndices.add(k);
+            seqNums.push(records[k].number);
+          }
+
+          const fullSeqKey = seqNums.join(' → ');
+          tallyMap.set(fullSeqKey, (tallyMap.get(fullSeqKey) || 0) + 1);
+
+          if (seqNums.length > 2) {
+            for (let k = 0; k < seqNums.length - 1; k++) {
+              const pairKey = `${seqNums[k]} → ${seqNums[k + 1]}`;
+              tallyMap.set(pairKey, (tallyMap.get(pairKey) || 0) + 1);
+            }
+          }
+
+          i = end;
+        } else {
+          i++;
+        }
+      }
+
+      const rankedSequences = Array.from(tallyMap.entries())
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count || b.label.length - a.label.length);
+
+      return { activeIndices, rankedSequences };
+    }
+
+    // -------------------------------------------------------------------------
+    // ANÁLISE DE PADRÕES DIAGONAIS NA GRADE (SOMENTE DIREÇÃO ↗: (C, R) -> (C+1, R-1))
+    // -------------------------------------------------------------------------
+    function findDiagonalPatterns(records, maxRows = MAX_ROWS_PER_COLUMN) {
+      const activeIndices = new Set();
+      let pairCount = 0;
+
+      if (!Array.isArray(records) || records.length < 2) {
+        return { activeIndices, pairCount };
+      }
+
+      const { coordToRecordIndex, totalCols } = buildGridCoordinateIndex(records, maxRows);
+
+      // Direção exclusiva ↗: da esquerda inferior para a direita superior => (col + 1, row - 1)
+      for (let col = 0; col < totalCols; col++) {
+        for (let row = 0; row < maxRows; row++) {
+          const idxA = coordToRecordIndex.get(`${col}:${row}`);
+          if (idxA === undefined) continue;
+
+          const recA = records[idxA];
+          // Considera apenas Azul ou Vermelho (nunca Empate)
+          if (recA.color !== 'AZUL' && recA.color !== 'VERMELHO') continue;
+
+          const nextCol = col + 1;
+          const nextRow = row - 1;
+
+          if (nextCol < 0 || nextCol >= totalCols || nextRow < 0 || nextRow >= maxRows) {
+            continue;
+          }
+
+          const idxB = coordToRecordIndex.get(`${nextCol}:${nextRow}`);
+          if (idxB === undefined) continue;
+
+          const recB = records[idxB];
+          // Exige mesma cor e mesmo número
+          if (recB.color !== recA.color) continue;
+          if (recB.number !== recA.number) continue;
+
+          activeIndices.add(idxA);
+          activeIndices.add(idxB);
+          pairCount++;
+        }
+      }
+
+      return { activeIndices, pairCount };
+    }
+
+    // -------------------------------------------------------------------------
+    // FILTROS DE PADRÕES
+    // -------------------------------------------------------------------------
+    function selectFilter(filterName) {
+      if (!ALLOWED_FILTERS.includes(filterName)) return;
+      appState.activeFilter = filterName;
+      renderFilterTabs();
+      renderHistoryBoard();
+    }
+
+    function renderFilterTabs() {
+      document.querySelectorAll('.filter-tab-btn').forEach((btn) => {
+        const f = btn.getAttribute('data-filter');
+        const active = f === appState.activeFilter;
+
+        btn.className = 'filter-tab-btn min-h-[40px] rounded-xl py-2 px-0.5 text-[9.5px] font-bold border transition text-center leading-tight';
+
+        if (!active) {
+          btn.classList.add('bg-surface2', 'border-borderhair', 'text-gray-400', 'hover:text-gray-100');
+          return;
+        }
+
+        if (f === 'TODOS') {
+          btn.classList.add('bg-gray-100', 'border-white', 'text-gray-950', 'shadow');
+        } else if (f === 'CRESCENTE') {
+          btn.classList.add('bg-[#2563eb]', 'border-blue-300', 'text-white', 'shadow-[0_0_12px_rgba(37,99,235,0.55)]');
+        } else if (f === 'DECRESCENTE') {
+          btn.classList.add('bg-[#dc2626]', 'border-red-300', 'text-white', 'shadow-[0_0_12px_rgba(220,38,38,0.55)]');
+        } else if (f === 'GÊMEOS') {
+          btn.classList.add('bg-[#eab308]', 'border-yellow-200', 'text-gray-950', 'shadow-[0_0_12px_rgba(234,179,8,0.55)]');
+        } else if (f === 'DIAGONAL') {
+          btn.classList.add('bg-cyan-500', 'border-cyan-200', 'text-gray-950', 'shadow-[0_0_12px_rgba(6,182,212,0.55)]');
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // GRADE CONTÍNUA (CIMA -> BAIXO ATÉ 6 LINHAS, ESQUERDA -> DIREITA)
+    // -------------------------------------------------------------------------
+    function renderHistoryBoard() {
+      const box = document.getElementById('historyBoardBox');
+      const countPill = document.getElementById('historyCountPill');
+      const statusCopy = document.getElementById('filterStatusCopy');
+      const matchBadge = document.getElementById('filterMatchCount');
+
+      const total = appState.records.length;
+      countPill.textContent = `${total} reg`;
+
+      let activeIndices = new Set();
+      let diagPairCount = 0;
+
+      if (appState.activeFilter === 'DIAGONAL') {
+        const diagResult = findDiagonalPatterns(appState.records, MAX_ROWS_PER_COLUMN);
+        activeIndices = diagResult.activeIndices;
+        diagPairCount = diagResult.pairCount;
+      } else if (appState.activeFilter !== 'TODOS') {
+        const seqResult = findConsecutivePatterns(appState.records, appState.activeFilter);
+        activeIndices = seqResult.activeIndices;
+      }
+
+      if (total === 0) {
+        statusCopy.textContent = 'Sem dados suficientes. Adicione rodadas para preencher a mesa.';
+        matchBadge.classList.add('hidden');
+      } else if (appState.activeFilter === 'TODOS') {
+        statusCopy.textContent = 'Histórico completo sem destaques especiais.';
+        matchBadge.classList.add('hidden');
+      } else if (appState.activeFilter === 'DIAGONAL') {
+        if (diagPairCount === 0) {
+          statusCopy.textContent = 'Nenhuma diagonal ↗ com mesmo nº e cor (Azul/Vermelho) encontrada.';
+          matchBadge.textContent = '0 pares';
+          matchBadge.classList.remove('hidden');
+        } else {
+          statusCopy.textContent = 'Diagonal ↗ (esq. inferior → dir. superior), mesmo nº e cor; ignora Empate.';
+          matchBadge.textContent = `${diagPairCount} par(es) • ${activeIndices.size} itens`;
+          matchBadge.classList.remove('hidden');
+        }
+      } else if (total < 2) {
+        statusCopy.textContent = `Sem dados suficientes para ${appState.activeFilter.toLowerCase()} (mín. 2 rodadas).`;
+        matchBadge.classList.add('hidden');
+      } else if (activeIndices.size === 0) {
+        statusCopy.textContent = `Nenhum padrão ${appState.activeFilter.toLowerCase()} encontrado.`;
+        matchBadge.textContent = '0 destaques';
+        matchBadge.classList.remove('hidden');
+      } else {
+        const helperMap = {
+          CRESCENTE: 'Destaque azul em sequências consecutivas com diferença exata +1.',
+          DECRESCENTE: 'Destaque vermelho em sequências consecutivas com diferença exata -1.',
+          'GÊMEOS': 'Destaque amarelo/dourado em números iguais consecutivos.',
+        };
+        statusCopy.textContent = helperMap[appState.activeFilter] || '';
+        matchBadge.textContent = `${activeIndices.size} no padrão`;
+        matchBadge.classList.remove('hidden');
+      }
+
+      if (total === 0) {
+        box.innerHTML = `
+          <div class="w-full h-[170px] flex flex-col items-center justify-center text-center px-3">
+            <p class="text-xs font-semibold text-gray-400">Nenhuma rodada registrada</p>
+            <p class="text-[11px] text-gray-500 mt-1">
+              Escolha um número de 2 a 12, uma cor e toque em ADICIONAR.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const hlClassMap = {
+        CRESCENTE: 'hl-crescente',
+        DECRESCENTE: 'hl-decrescente',
+        'GÊMEOS': 'hl-gemeos',
+        DIAGONAL: 'hl-diagonal',
+      };
+
+      const hlClass = hlClassMap[appState.activeFilter] || '';
+      const filterActive =
+        appState.activeFilter === 'DIAGONAL'
+          ? total >= 2
+          : appState.activeFilter !== 'TODOS' && total >= 2;
+
+      const tilesHtml = appState.records.map((rec, index) => {
+        const colIndex = Math.floor(index / MAX_ROWS_PER_COLUMN) + 1;
+        const rowIndex = (index % MAX_ROWS_PER_COLUMN) + 1;
+
+        const isHl = filterActive && activeIndices.has(index);
+        const isDimmed = filterActive && !isHl;
+        const isSelected = appState.selectedRecordId === rec.id;
+
+        const classes = [
+          getColorChipClass(rec.color),
+          isHl ? hlClass : '',
+          isDimmed ? 'is-dimmed' : '',
+          isSelected ? 'ring-2 ring-white scale-105' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        return `
+          <button
+            type="button"
+            onclick="toggleTileSelection('${rec.id}')"
+            style="grid-column: ${colIndex}; grid-row: ${rowIndex};"
+            class="board-tile ${classes}"
+            title="Rodada #${index + 1} (Coluna ${colIndex}, Linha ${rowIndex}): ${rec.number} — ${formatColorName(rec.color)}"
+          >
+            ${rec.number}
+          </button>
+        `;
+      });
+
+      box.innerHTML = `<div class="continuous-column-grid">${tilesHtml.join('')}</div>`;
+    }
+
+    // -------------------------------------------------------------------------
+    // ESTATÍSTICAS AUTOMÁTICAS
+    // -------------------------------------------------------------------------
+    function renderStatistics() {
+      const total = appState.records.length;
+      let azul = 0;
+      let vermelho = 0;
+      let empate = 0;
+
+      for (const rec of appState.records) {
+        if (rec.color === 'AZUL') azul++;
+        else if (rec.color === 'VERMELHO') vermelho++;
+        else if (rec.color === 'EMPATE') empate++;
+      }
+
+      const pctAzul = total > 0 ? (azul / total) * 100 : 0;
+      const pctVermelho = total > 0 ? (vermelho / total) * 100 : 0;
+      const pctEmpate = total > 0 ? (empate / total) * 100 : 0;
+
+      document.getElementById('statTotalCount').textContent = total;
+      document.getElementById('statAzulCount').textContent = azul;
+      document.getElementById('statVermelhoCount').textContent = vermelho;
+      document.getElementById('statEmpateCount').textContent = empate;
+
+      document.getElementById('statAzulPct').textContent = formatPercentage(pctAzul);
+      document.getElementById('statVermelhoPct').textContent = formatPercentage(pctVermelho);
+      document.getElementById('statEmpatePct').textContent = formatPercentage(pctEmpate);
+
+      document.getElementById('propBarAzul').style.width = `${pctAzul}%`;
+      document.getElementById('propBarVermelho').style.width = `${pctVermelho}%`;
+      document.getElementById('propBarEmpate').style.width = `${pctEmpate}%`;
+    }
+
+    // -------------------------------------------------------------------------
+    // TABELA DE FREQUÊNCIA DOS NÚMEROS (2 A 12) + COR NA RODADA SEGUINTE
+    // -------------------------------------------------------------------------
+    function renderFrequencyTable() {
+      const tbody = document.getElementById('freqTableBody');
+      if (!tbody) return;
+
+      const byNum = {};
+      for (const n of ALLOWED_NUMBERS) {
+        byNum[n] = { azul: 0, vermelho: 0, empate: 0, total: 0 };
+      }
+
+      for (const rec of appState.records) {
+        if (byNum[rec.number]) {
+          byNum[rec.number].total++;
+          if (rec.color === 'AZUL') byNum[rec.number].azul++;
+          else if (rec.color === 'VERMELHO') byNum[rec.number].vermelho++;
+          else if (rec.color === 'EMPATE') byNum[rec.number].empate++;
+        }
+      }
+
+      tbody.innerHTML = ALLOWED_NUMBERS.map((n) => {
+        const s = byNum[n];
+        if (s.total === 0) {
+          return `
+            <tr class="text-gray-500">
+              <td class="py-1.5 px-2 font-mono font-bold text-gray-300">${n}</td>
+              <td class="py-1.5 px-1.5">0 <span class="text-[10px]">(0%)</span></td>
+              <td class="py-1.5 px-1.5">0 <span class="text-[10px]">(0%)</span></td>
+              <td class="py-1.5 px-1.5">0 <span class="text-[10px]">(0%)</span></td>
+              <td class="py-1.5 px-2 text-gray-500">—</td>
+            </tr>
+          `;
+        }
+
+        const pA = formatCompactPct((s.azul / s.total) * 100);
+        const pV = formatCompactPct((s.vermelho / s.total) * 100);
+        const pE = formatCompactPct((s.empate / s.total) * 100);
+        const mostFreq = getMostFrequentColorMarkup(s.azul, s.vermelho, s.empate);
+
+        return `
+          <tr class="hover:bg-surface2/60 transition">
+            <td class="py-1.5 px-2 font-mono font-extrabold text-white">${n}</td>
+            <td class="py-1.5 px-1.5 text-blue-300">
+              <span class="font-bold">${s.azul}</span>
+              <span class="text-[10px] text-blue-400/80 block">${pA}</span>
+            </td>
+            <td class="py-1.5 px-1.5 text-red-300">
+              <span class="font-bold">${s.vermelho}</span>
+              <span class="text-[10px] text-red-400/80 block">${pV}</span>
+            </td>
+            <td class="py-1.5 px-1.5 text-amber-300">
+              <span class="font-bold">${s.empate}</span>
+              <span class="text-[10px] text-amber-400/80 block">${pE}</span>
+            </td>
+            <td class="py-1.5 px-2 font-semibold text-gray-200">${mostFreq}</td>
+          </tr>
+        `;
+      }).join('');
+
+      renderNextColorByNumberAndColor();
+    }
+
+    /**
+     * Analisa exclusivamente a cor que sai na rodada imediatamente seguinte (i + 1)
+     * para cada combinação exata de (número 2..12 + cor de origem AZUL/VERMELHO/EMPATE).
+     * Não mistura combinações diferentes nem inventa dados.
+     */
+    function renderNextColorByNumberAndColor() {
+      const container = document.getElementById('nextColorByNumColorContainer');
+      if (!container) return;
+
+      const transitions = {};
+      for (const n of ALLOWED_NUMBERS) {
+        transitions[n] = {};
+        for (const originColor of ALLOWED_COLORS) {
+          transitions[n][originColor] = {
+            AZUL: 0,
+            VERMELHO: 0,
+            EMPATE: 0,
+            totalNext: 0,
+          };
+        }
+      }
+
+      // Percorre até records.length - 2 pois a última rodada ainda não possui rodada seguinte
+      for (let i = 0; i < appState.records.length - 1; i++) {
+        const current = appState.records[i];
+        const next = appState.records[i + 1];
+        if (!transitions[current.number] || !transitions[current.number][current.color]) continue;
+        if (!ALLOWED_COLORS.includes(next.color)) continue;
+
+        const bucket = transitions[current.number][current.color];
+        bucket[next.color]++;
+        bucket.totalNext++;
+      }
+
+      const originMeta = [
+        {
+          color: 'AZUL',
+          label: 'AZUL',
+          badgeClass: 'bg-blue-950/80 text-blue-300 border-[#2563eb]/50',
+          rowBorderClass: 'border-[#2563eb]/25',
+        },
+        {
+          color: 'VERMELHO',
+          label: 'VERMELHO',
+          badgeClass: 'bg-red-950/80 text-red-300 border-[#dc2626]/50',
+          rowBorderClass: 'border-[#dc2626]/25',
+        },
+        {
+          color: 'EMPATE',
+          label: 'EMPATE',
+          badgeClass: 'bg-amber-950/80 text-amber-300 border-[#eab308]/50',
+          rowBorderClass: 'border-[#eab308]/25',
+        },
+      ];
+
+      container.innerHTML = ALLOWED_NUMBERS.map((num) => {
+        const rowsHtml = originMeta.map((meta) => {
+          const stats = transitions[num][meta.color];
+
+          if (stats.totalNext === 0) {
+            return `
+              <div class="rounded-lg bg-surface2/75 border ${meta.rowBorderClass} px-2 py-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-mono font-extrabold text-white">${num}</span>
+                  <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold ${meta.badgeClass}">${meta.label}</span>
+                  <span class="text-gray-500">→</span>
+                  <span class="text-gray-500 truncate">Sem rodada seguinte</span>
+                </div>
+                <span class="font-mono text-[10px] text-gray-500 shrink-0">0x</span>
+              </div>
+            `;
+          }
+
+          const pA = formatCompactPct((stats.AZUL / stats.totalNext) * 100);
+          const pV = formatCompactPct((stats.VERMELHO / stats.totalNext) * 100);
+          const pE = formatCompactPct((stats.EMPATE / stats.totalNext) * 100);
+
+          const maxNext = Math.max(stats.AZUL, stats.VERMELHO, stats.EMPATE);
+          const leaders = [
+            { color: 'AZUL', name: 'AZUL', count: stats.AZUL, pill: 'bg-[#2563eb] text-white border-blue-300/60' },
+            { color: 'VERMELHO', name: 'VERMELHO', count: stats.VERMELHO, pill: 'bg-[#dc2626] text-white border-red-300/60' },
+            { color: 'EMPATE', name: 'EMPATE', count: stats.EMPATE, pill: 'bg-[#eab308] text-gray-950 border-yellow-200/70' },
+          ].filter((item) => item.count === maxNext && maxNext > 0);
+
+          const leaderBadgeHtml =
+            leaders.length === 1
+              ? `<span class="px-1.5 py-0.5 rounded border text-[9.5px] font-extrabold tracking-wide shadow-sm ${leaders[0].pill}">
+                   ${leaders[0].name} (${formatCompactPct((leaders[0].count / stats.totalNext) * 100)})
+                 </span>`
+              : `<span class="px-1.5 py-0.5 rounded border border-gray-500/40 bg-gray-800 text-gray-200 text-[9.5px] font-bold">
+                   Empate: ${leaders.map((l) => l.name).join(' / ')}
+                 </span>`;
+
+          const azulHighlight = stats.AZUL === maxNext && maxNext > 0 ? 'font-extrabold underline decoration-blue-400' : '';
+          const vermHighlight = stats.VERMELHO === maxNext && maxNext > 0 ? 'font-extrabold underline decoration-red-400' : '';
+          const empHighlight = stats.EMPATE === maxNext && maxNext > 0 ? 'font-extrabold underline decoration-amber-300' : '';
+
+          return `
+            <div class="rounded-lg bg-surface2 border ${meta.rowBorderClass} px-2 py-1.5 space-y-1 text-[10.5px] tabular-nums">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-mono font-extrabold text-white">${num}</span>
+                  <span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold ${meta.badgeClass}">${meta.label}</span>
+                  <span class="text-gray-400 text-[10px]">(${stats.totalNext}x)</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[9.5px] text-gray-400">Puxa:</span>
+                  ${leaderBadgeHtml}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] pl-0.5">
+                <span class="text-blue-300 ${azulHighlight}">Azul: ${stats.AZUL} (${pA})</span>
+                <span class="text-red-300 ${vermHighlight}">Verm.: ${stats.VERMELHO} (${pV})</span>
+                <span class="text-amber-300 ${empHighlight}">Emp.: ${stats.EMPATE} (${pE})</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="rounded-xl bg-voidblack/85 border border-borderhair p-2 space-y-1.5">
+            <div class="flex items-center justify-between px-0.5">
+              <span class="text-[11px] font-extrabold text-white font-mono">Número ${num}</span>
+              <span class="text-[9.5px] text-gray-500">Rodada seguinte (i + 1)</span>
+            </div>
+            <div class="space-y-1">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getMostFrequentColorMarkup(azul, vermelho, empate) {
+      const maxVal = Math.max(azul, vermelho, empate);
+      if (maxVal === 0) return '—';
+
+      const items = [
+        { name: 'Azul', count: azul, cls: 'text-blue-300' },
+        { name: 'Vermelho', count: vermelho, cls: 'text-red-300' },
+        { name: 'Empate', count: empate, cls: 'text-amber-300' },
+      ].filter((x) => x.count === maxVal);
+
+      if (items.length === 1) {
+        return `<span class="${items[0].cls}">${items[0].name}</span>`;
+      }
+      return `<span class="text-gray-300">${items.map((x) => x.name).join(' / ')}</span>`;
+    }
+
+    // -------------------------------------------------------------------------
+    // RANKING AUTOMÁTICO
+    // -------------------------------------------------------------------------
+    function renderRankings() {
+      const total = appState.records.length;
+      const numBox = document.getElementById('rankTopNumbers');
+      const colBox = document.getElementById('rankTopColors');
+      const cresBox = document.getElementById('rankTopCrescente');
+      const decBox = document.getElementById('rankTopDecrescente');
+      const gemBox = document.getElementById('rankTopGemeos');
+
+      if (total === 0) {
+        numBox.innerHTML = '<span class="text-gray-500">Sem dados suficientes ainda.</span>';
+        colBox.innerHTML = '<span class="text-gray-500">Sem dados suficientes ainda.</span>';
+      } else {
+        const numMap = new Map();
+        for (const n of ALLOWED_NUMBERS) numMap.set(n, 0);
+        for (const rec of appState.records) {
+          numMap.set(rec.number, (numMap.get(rec.number) || 0) + 1);
+        }
+
+        const topNums = Array.from(numMap.entries())
+          .filter(([, c]) => c > 0)
+          .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+          .slice(0, 5);
+
+        numBox.innerHTML = `
+          <div class="flex flex-wrap gap-1.5">
+            ${topNums
+              .map(
+                ([num, count], idx) => `
+                <span class="inline-flex items-center gap-1 rounded-lg bg-voidblack border border-borderhair px-2 py-1 text-[11px] tabular-nums">
+                  <span class="text-gray-500 font-mono">#${idx + 1}</span>
+                  <strong class="text-white font-mono">Nº ${num}</strong>
+                  <span class="text-gray-400">(${count}x)</span>
+                </span>
+              `
+              )
+              .join('')}
+          </div>
+        `;
+
+        const colorMap = { AZUL: 0, VERMELHO: 0, EMPATE: 0 };
+        for (const rec of appState.records) {
+          colorMap[rec.color] = (colorMap[rec.color] || 0) + 1;
+        }
+
+        const topColors = [
+          { label: 'Azul', count: colorMap.AZUL, dot: 'bg-[#2563eb]' },
+          { label: 'Vermelho', count: colorMap.VERMELHO, dot: 'bg-[#dc2626]' },
+          { label: 'Empate', count: colorMap.EMPATE, dot: 'bg-[#eab308]' },
+        ].sort((a, b) => b.count - a.count);
+
+        colBox.innerHTML = `
+          <div class="flex flex-wrap gap-1.5">
+            ${topColors
+              .map((c, idx) => {
+                const pct = formatCompactPct((c.count / total) * 100);
+                return `
+                  <span class="inline-flex items-center gap-1.5 rounded-lg bg-voidblack border border-borderhair px-2 py-1 text-[11px] tabular-nums">
+                    <span class="text-gray-500 font-mono">#${idx + 1}</span>
+                    <span class="h-2 w-2 rounded-full ${c.dot}"></span>
+                    <strong class="text-gray-100">${c.label}</strong>
+                    <span class="text-gray-400">${c.count}x (${pct})</span>
+                  </span>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+      }
+
+      const cres = findConsecutivePatterns(appState.records, 'CRESCENTE');
+      renderPatternRankList(
+        cresBox,
+        cres.rankedSequences,
+        total < 2 ? 'Sem dados suficientes (adicione ao menos 2 rodadas).' : 'Nenhuma sequência crescente (+1) encontrada.',
+        'border-blue-500/35 text-blue-200'
+      );
+
+      const dec = findConsecutivePatterns(appState.records, 'DECRESCENTE');
+      renderPatternRankList(
+        decBox,
+        dec.rankedSequences,
+        total < 2 ? 'Sem dados suficientes (adicione ao menos 2 rodadas).' : 'Nenhuma sequência decrescente (-1) encontrada.',
+        'border-red-500/35 text-red-200'
+      );
+
+      const gem = findConsecutivePatterns(appState.records, 'GÊMEOS');
+      renderPatternRankList(
+        gemBox,
+        gem.rankedSequences,
+        total < 2 ? 'Sem dados suficientes (adicione ao menos 2 rodadas).' : 'Nenhum gêmeo consecutivo encontrado.',
+        'border-[#eab308]/40 text-amber-200'
+      );
+    }
+
+    function renderPatternRankList(containerEl, list, emptyMsg, badgeStyle) {
+      if (!list || list.length === 0) {
+        containerEl.innerHTML = `<span class="text-gray-500">${emptyMsg}</span>`;
+        return;
+      }
+
+      containerEl.innerHTML = `
+        <div class="flex flex-wrap gap-1.5">
+          ${list
+            .slice(0, 5)
+            .map(
+              (item, idx) => `
+              <span class="inline-flex items-center gap-1 rounded-lg bg-voidblack border ${badgeStyle} px-2 py-1 text-[11px] font-mono tabular-nums">
+                <span class="text-gray-500">#${idx + 1}</span>
+                <strong class="font-bold">${escapeHtml(item.label)}</strong>
+                <span class="text-gray-400">(${item.count}x)</span>
+              </span>
+            `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // AUXILIARES DE FORMATAÇÃO E SEGURANÇA
+    // -------------------------------------------------------------------------
+    function formatColorName(color) {
+      if (color === 'AZUL') return 'Azul';
+      if (color === 'VERMELHO') return 'Vermelho';
+      if (color === 'EMPATE') return 'Empate';
+      return color;
+    }
+
+    function getColorChipClass(color) {
+      if (color === 'AZUL') return 'chip-azul';
+      if (color === 'VERMELHO') return 'chip-vermelho';
+      return 'chip-empate';
+    }
+
+    function formatPercentage(num) {
+      return `${num.toFixed(2).replace('.', ',')}%`;
+    }
+
+    function formatCompactPct(num) {
+      if (num === 0) return '0%';
+      const fixed = num.toFixed(2);
+      if (fixed.endsWith('.00')) {
+        return `${parseInt(fixed, 10)}%`;
+      }
+      return `${fixed.replace('.', ',')}%`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // -------------------------------------------------------------------------
+    // RENDERIZAÇÃO GERAL E INICIALIZAÇÃO
+    // -------------------------------------------------------------------------
+    function renderAllSections() {
+      renderFilterTabs();
+      renderHistoryBoard();
+      renderSelectedTileBar();
+      renderStatistics();
+      renderFrequencyTable();
+      renderRankings();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadRecords();
+      updatePickerUI();
+      renderAllSections();
+    });
+  </script>
+</body>
+</html>
